@@ -1,0 +1,17 @@
+- generic [ref=e3]:
+  - banner [ref=e4]:
+    - generic [ref=e5]:
+      - link "MARKOV" [ref=e6] [cursor=pointer]:
+        - /url: "#top"
+      - navigation "Primary workspace navigation" [ref=e9]:
+        - button "Markov Agent" [ref=e10] [cursor=pointer]
+        - button "Workplaces" [ref=e11] [cursor=pointer]
+      - button "Sign in to Sync" [ref=e13] [cursor=pointer]
+  - main [ref=e14]:
+    - generic [ref=e18]:
+      - button "Start voice-to-text recording" [ref=e19] [cursor=pointer]
+      - generic [ref=e23]:
+        - generic [ref=e24]: Documentary instruction or voice command
+        - textbox "Documentary instruction or voice command" [ref=e25]:
+          - /placeholder: Click to pop open and write a prompt...
+      - button "Send prompt" [disabled] [ref=e26] [cursor=pointer]

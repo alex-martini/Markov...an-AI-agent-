@@ -1,0 +1,23 @@
+- generic [ref=e3]:
+  - banner [ref=e4]:
+    - generic [ref=e5]:
+      - link "MARKOV" [ref=e6] [cursor=pointer]:
+        - /url: "#top"
+      - navigation "Primary workspace navigation" [ref=e9]:
+        - button "Markov Agent" [ref=e10] [cursor=pointer]
+        - button "Workplaces" [ref=e11] [cursor=pointer]
+      - button "Sign in to Sync" [ref=e13] [cursor=pointer]
+  - main [ref=e14]:
+    - generic [ref=e16]:
+      - generic [ref=e30]:
+        - generic [ref=e31]: System status
+        - generic [ref=e35]:
+          - generic [ref=e36]: System status is fully operational. Watershed telemetry tracks four zones (Cedar Ridge, Meadow Basin, River Terrace, Sunlit Slope) with active sensor arrays. Motion and design parameters remain aligned with golden angle specifications and mobile-first workflow standards.
+          - paragraph [ref=e37]: "Grounded in data sources: Phyllotaxis & Natural Motion Ratios · Personal Engineering & Workflow Rules · Watershed & Solar Telemetry"
+      - generic [ref=e18]:
+        - button "Start voice-to-command" [ref=e19] [cursor=pointer]
+        - generic [ref=e23]:
+          - generic [ref=e24]: Documentary instruction or voice command
+          - textbox "Documentary instruction or voice command" [active] [ref=e25]:
+            - /placeholder: Click to pop open and write a prompt...
+        - button "Send prompt" [disabled] [ref=e26] [cursor=pointer]

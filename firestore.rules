@@ -1,0 +1,218 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function userRootExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'photoUrl', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 512))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDataSource(data, userId, sourceId) {
+      return data.keys().hasAll(['id', 'ownerId', 'title', 'kind', 'content', 'learnedCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'title', 'kind', 'content', 'summary', 'learnedCount', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.id == sourceId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.kind is string && data.kind in ['note', 'csv', 'json', 'code', 'markdown']
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 60000
+        && (!('summary' in data) || (data.summary is string && data.summary.size() <= 1000))
+        && data.learnedCount is int && data.learnedCount >= 0 && data.learnedCount <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLearnedMemory(data, userId, memoryId) {
+      return data.keys().hasAll(['id', 'ownerId', 'sourceId', 'category', 'fact', 'confidence', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'sourceId', 'category', 'fact', 'confidence', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.id == memoryId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.sourceId)
+        && data.category is string && data.category in ['pattern', 'preference', 'schema', 'formula', 'workflow', 'principle']
+        && data.fact is string && data.fact.size() >= 1 && data.fact.size() <= 600
+        && (data.confidence is int || data.confidence is float) && data.confidence >= 0 && data.confidence <= 1
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidArtifact(data, userId, artifactId) {
+      return data.keys().hasAll(['id', 'ownerId', 'title', 'kind', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'title', 'kind', 'summary', 'language', 'codeText',
+          'sheetColumns', 'sheetRows', 'workflowSteps', 'animationConfig', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == artifactId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.kind is string && data.kind in ['code', 'spreadsheet', 'workflow', 'animation']
+        && (!('summary' in data) || (data.summary is string && data.summary.size() <= 1000))
+        && (!('language' in data) || (data.language is string && data.language.size() <= 40))
+        && (!('codeText' in data) || (data.codeText is string && data.codeText.size() <= 80000))
+        && (!('sheetColumns' in data) || (data.sheetColumns is list && data.sheetColumns.size() <= 20 && (data.sheetColumns.size() == 0 || data.sheetColumns[0] is string)))
+        && (!('sheetRows' in data) || (data.sheetRows is list && data.sheetRows.size() <= 100 && (data.sheetRows.size() == 0 || data.sheetRows[0] is map)))
+        && (!('workflowSteps' in data) || (data.workflowSteps is list && data.workflowSteps.size() <= 25 && (data.workflowSteps.size() == 0 || data.workflowSteps[0] is map)))
+        && (!('animationConfig' in data) || (data.animationConfig is map && data.animationConfig.keys().size() <= 16))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMessage(data, userId, messageId) {
+      return data.keys().hasAll(['id', 'ownerId', 'role', 'mode', 'text', 'createdAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'role', 'mode', 'text', 'artifactId', 'citedSourceIds', 'createdAt'])
+        && isValidId(data.id)
+        && data.id == messageId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.role is string && data.role in ['user', 'assistant']
+        && data.mode is string && data.mode in ['auto', 'code', 'spreadsheet', 'workflow', 'animation']
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 12000
+        && (!('artifactId' in data) || isValidId(data.artifactId))
+        && (!('citedSourceIds' in data) || (data.citedSourceIds is list && data.citedSourceIds.size() <= 10 && (data.citedSourceIds.size() == 0 || data.citedSourceIds[0] is string)))
+        && data.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'updatedAt']);
+      allow delete: if false;
+
+      match /sources/{sourceId} {
+        allow get: if isValidId(userId) && isValidId(sourceId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(sourceId)
+          && isOwner(userId)
+          && isValidDataSource(incoming(), userId, sourceId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userRootExists(userId);
+        allow update: if isValidId(userId) && isValidId(sourceId)
+          && isOwner(userId)
+          && isValidDataSource(incoming(), userId, sourceId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'kind', 'content', 'summary', 'learnedCount', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(sourceId) && isOwner(userId);
+      }
+
+      match /memories/{memoryId} {
+        allow get: if isValidId(userId) && isValidId(memoryId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(memoryId)
+          && isOwner(userId)
+          && isValidLearnedMemory(incoming(), userId, memoryId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userRootExists(userId)
+          && exists(/databases/$(database)/documents/users/$(userId)/sources/$(incoming().sourceId));
+        allow update: if isValidId(userId) && isValidId(memoryId)
+          && isOwner(userId)
+          && isValidLearnedMemory(incoming(), userId, memoryId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().sourceId == existing().sourceId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['category', 'fact', 'confidence', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(memoryId) && isOwner(userId);
+      }
+
+      match /artifacts/{artifactId} {
+        allow get: if isValidId(userId) && isValidId(artifactId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(artifactId)
+          && isOwner(userId)
+          && isValidArtifact(incoming(), userId, artifactId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userRootExists(userId);
+        allow update: if isValidId(userId) && isValidId(artifactId)
+          && isOwner(userId)
+          && isValidArtifact(incoming(), userId, artifactId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'kind', 'summary', 'language', 'codeText',
+            'sheetColumns', 'sheetRows', 'workflowSteps', 'animationConfig', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(artifactId) && isOwner(userId);
+      }
+
+      match /messages/{messageId} {
+        allow get: if isValidId(userId) && isValidId(messageId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(messageId)
+          && isOwner(userId)
+          && isValidMessage(incoming(), userId, messageId)
+          && incoming().createdAt == request.time
+          && userRootExists(userId);
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(messageId) && isOwner(userId);
+      }
+    }
+  }
+}

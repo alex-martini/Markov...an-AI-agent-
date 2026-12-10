@@ -1,0 +1,6 @@
+{
+  "name": "Markov",
+  "description": "Markov — an Android, iOS, and web cooperative AI agent that executes coding, spreadsheets, workflows, and animations across solid carbon workspaces.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
