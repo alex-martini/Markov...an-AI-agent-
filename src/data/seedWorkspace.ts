@@ -247,6 +247,34 @@ export function createSeedArtifacts(ownerId: string): CooperativeArtifact[] {
   ];
 }
 
-export function createSeedMessages(ownerId: string): AgentMessage[] {
+export function createSeedMessages(_ownerId: string): AgentMessage[] {
   return [];
 }
+
+export function createSeedWorkplaces(ownerId: string) {
+  return [
+    {
+      id: 'wp_core_engineering',
+      ownerId,
+      name: 'Core Engineering',
+      description: 'Architecture decisions, API design, and repository walkthroughs.',
+      accent: 'ocean' as const,
+      linkedRepos: [],
+      chatCount: 0,
+      createdAtMs: BASE_TIME,
+      updatedAtMs: BASE_TIME,
+    },
+    {
+      id: 'wp_research_studio',
+      ownerId,
+      name: 'Research & Repos',
+      description: 'Saved explorations, code audits, and technical notes.',
+      accent: 'indigo' as const,
+      linkedRepos: [],
+      chatCount: 0,
+      createdAtMs: BASE_TIME + 1000,
+      updatedAtMs: BASE_TIME + 1000,
+    },
+  ];
+}
+

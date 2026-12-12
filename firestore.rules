@@ -37,12 +37,14 @@ service cloud.firestore {
 
     function isValidUserProfile(data, userId) {
       return data.keys().hasAll(['uid', 'displayName', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'displayName', 'photoUrl', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'photoUrl', 'themeMode', 'chatTheme', 'createdAt', 'updatedAt'])
         && isValidId(data.uid)
         && data.uid == userId
         && data.uid == request.auth.uid
         && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
         && (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 512))
+        && (!('themeMode' in data) || (data.themeMode is string && data.themeMode in ['light', 'dark']))
+        && (!('chatTheme' in data) || (data.chatTheme is string && data.chatTheme in ['frost', 'sky', 'emerald', 'amber', 'violet']))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -120,6 +122,41 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidWorkplace(data, userId, workplaceId) {
+      return data.keys().hasAll(['id', 'ownerId', 'name', 'accent', 'chatCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'name', 'description', 'accent', 'linkedRepos', 'chatCount', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.id == workplaceId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && (!('description' in data) || (data.description is string && data.description.size() <= 500))
+        && data.accent is string && data.accent in ['ocean', 'slate', 'emerald', 'indigo', 'amber']
+        && (!('linkedRepos' in data) || (data.linkedRepos is list && data.linkedRepos.size() <= 12 && (data.linkedRepos.size() == 0 || (data.linkedRepos[0] is string && data.linkedRepos[0].size() <= 160))))
+        && data.chatCount is int && data.chatCount >= 0 && data.chatCount <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSavedChat(data, userId, chatId) {
+      return data.keys().hasAll(['id', 'ownerId', 'workplaceId', 'title', 'messages', 'messageCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'workplaceId', 'title', 'summary', 'linkedRepo', 'messages', 'messageCount', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.id == chatId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.workplaceId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && (!('summary' in data) || (data.summary is string && data.summary.size() <= 600))
+        && (!('linkedRepo' in data) || (data.linkedRepo is string && data.linkedRepo.size() <= 160))
+        && data.messages is list && data.messages.size() >= 1 && data.messages.size() <= 50 && data.messages[0] is map
+        && data.messageCount is int && data.messageCount >= 1 && data.messageCount <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     match /users/{userId} {
       allow get: if isValidId(userId) && isOwner(userId);
       allow list: if false;
@@ -134,7 +171,7 @@ service cloud.firestore {
         && incoming().uid == existing().uid
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'updatedAt']);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'themeMode', 'chatTheme', 'updatedAt']);
       allow delete: if false;
 
       match /sources/{sourceId} {
@@ -212,6 +249,48 @@ service cloud.firestore {
           && userRootExists(userId);
         allow update: if false;
         allow delete: if isValidId(userId) && isValidId(messageId) && isOwner(userId);
+      }
+
+      match /workplaces/{workplaceId} {
+        allow get: if isValidId(userId) && isValidId(workplaceId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(workplaceId)
+          && isOwner(userId)
+          && isValidWorkplace(incoming(), userId, workplaceId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userRootExists(userId);
+        allow update: if isValidId(userId) && isValidId(workplaceId)
+          && isOwner(userId)
+          && isValidWorkplace(incoming(), userId, workplaceId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'accent', 'linkedRepos', 'chatCount', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(workplaceId) && isOwner(userId);
+      }
+
+      match /savedChats/{chatId} {
+        allow get: if isValidId(userId) && isValidId(chatId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(chatId)
+          && isOwner(userId)
+          && isValidSavedChat(incoming(), userId, chatId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userRootExists(userId)
+          && exists(/databases/$(database)/documents/users/$(userId)/workplaces/$(incoming().workplaceId));
+        allow update: if isValidId(userId) && isValidId(chatId)
+          && isOwner(userId)
+          && isValidSavedChat(incoming(), userId, chatId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId)/workplaces/$(incoming().workplaceId))
+          && incoming().diff(existing()).affectedKeys().hasOnly(['workplaceId', 'title', 'summary', 'linkedRepo', 'messages', 'messageCount', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(chatId) && isOwner(userId);
       }
     }
   }

@@ -20,6 +20,14 @@
           "type": "string",
           "maxLength": 512
         },
+        "themeMode": {
+          "type": "string",
+          "enum": ["light", "dark"]
+        },
+        "chatTheme": {
+          "type": "string",
+          "enum": ["frost", "sky", "emerald", "amber", "violet"]
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"
@@ -230,6 +238,106 @@
         }
       },
       "required": ["id", "ownerId", "role", "mode", "text", "createdAt"]
+    },
+    "Workplace": {
+      "title": "Workplace",
+      "description": "User-organized workplace folder for saved Markov chats and linked GitHub repositories.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "accent": {
+          "type": "string",
+          "enum": ["ocean", "slate", "emerald", "indigo", "amber"]
+        },
+        "linkedRepos": {
+          "type": "array"
+        },
+        "chatCount": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerId", "name", "accent", "chatCount", "createdAt", "updatedAt"]
+    },
+    "SavedChat": {
+      "title": "SavedChat",
+      "description": "Saved Markov conversation snapshot stored inside a Workplace.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workplaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "linkedRepo": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "messages": {
+          "type": "array"
+        },
+        "messageCount": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerId", "workplaceId", "title", "messages", "messageCount", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -252,6 +360,14 @@
     "/users/{userId}/messages/{messageId}": {
       "schema": { "$ref": "#/entities/AgentMessage" },
       "description": "Cooperative agent conversation history."
+    },
+    "/users/{userId}/workplaces/{workplaceId}": {
+      "schema": { "$ref": "#/entities/Workplace" },
+      "description": "User workplaces organizing saved chats and linked repositories."
+    },
+    "/users/{userId}/savedChats/{chatId}": {
+      "schema": { "$ref": "#/entities/SavedChat" },
+      "description": "Saved conversations assigned to a user workplace."
     }
   }
 }

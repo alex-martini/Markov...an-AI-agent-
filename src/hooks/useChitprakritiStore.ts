@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   onAuthStateChanged,
-  signInWithPopup,
-  signOut,
   type User,
 } from 'firebase/auth';
 import {
@@ -23,22 +21,32 @@ import {
 import {
   auth,
   db,
-  googleProvider,
   handleFirestoreError,
   OperationType,
+  signInWithGoogleWorkspace,
+  signOutGoogleWorkspace,
 } from '../firebase';
+import type { ChatThemeId, ThemeMode } from '../types/agent';
 import {
   createSeedArtifacts,
   createSeedMemories,
   createSeedMessages,
   createSeedSources,
+  createSeedWorkplaces,
 } from '../data/seedWorkspace';
 import { sanitizeId } from '../utils/knowledgeEngine';
+import {
+  createSavedChatRecord,
+  createWorkplaceRecord,
+} from '../utils/workplaceUtils';
 import type {
   AgentMessage,
   CooperativeArtifact,
   DataSource,
   LearnedMemory,
+  SavedChat,
+  Workplace,
+  WorkplaceAccent,
 } from '../types/agent';
 
 const GUEST_UID = 'guest_local';
@@ -47,6 +55,8 @@ const LS_KEYS = {
   memories: 'markov_v3_memories',
   artifacts: 'markov_v3_artifacts',
   messages: 'markov_v3_messages',
+  workplaces: 'markov_v3_workplaces',
+  savedChats: 'markov_v3_saved_chats',
 };
 
 export function isLegacyIntroMessage(msgText: string, msgId?: string): boolean {
@@ -98,6 +108,10 @@ export function useChitprakritiStore() {
   const [authReady, setAuthReady] = useState(false);
   const [loadingData, setLoadingData] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [remoteThemePrefs, setRemoteThemePrefs] = useState<{
+    themeMode?: unknown;
+    chatTheme?: unknown;
+  } | null>(null);
 
   const [sources, setSources] = useState<DataSource[]>(() =>
     loadGuestList(LS_KEYS.sources, () => createSeedSources(GUEST_UID))
@@ -113,6 +127,12 @@ export function useChitprakritiStore() {
       (m) => !isLegacyIntroMessage(m.text, m.id)
     )
   );
+  const [workplaces, setWorkplaces] = useState<Workplace[]>(() =>
+    loadGuestList(LS_KEYS.workplaces, () => createSeedWorkplaces(GUEST_UID))
+  );
+  const [savedChats, setSavedChats] = useState<SavedChat[]>(() =>
+    loadGuestList(LS_KEYS.savedChats, () => [])
+  );
 
   const artifactWriteTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
 
@@ -121,13 +141,26 @@ export function useChitprakritiStore() {
       nextSources: DataSource[],
       nextMemories: LearnedMemory[],
       nextArtifacts: CooperativeArtifact[],
-      nextMessages: AgentMessage[]
+      nextMessages: AgentMessage[],
+      nextWorkplaces: Workplace[],
+      nextSavedChats: SavedChat[]
     ) => {
       try {
         localStorage.setItem(LS_KEYS.sources, JSON.stringify(nextSources));
         localStorage.setItem(LS_KEYS.memories, JSON.stringify(nextMemories));
         localStorage.setItem(LS_KEYS.artifacts, JSON.stringify(nextArtifacts));
-        localStorage.setItem(LS_KEYS.messages, JSON.stringify(nextMessages));
+        try {
+          localStorage.setItem(LS_KEYS.messages, JSON.stringify(nextMessages));
+        } catch {
+          const compactMessages = nextMessages.map((m) => ({
+            ...m,
+            images: undefined,
+            generatedImageUrl: undefined,
+          }));
+          localStorage.setItem(LS_KEYS.messages, JSON.stringify(compactMessages));
+        }
+        localStorage.setItem(LS_KEYS.workplaces, JSON.stringify(nextWorkplaces));
+        localStorage.setItem(LS_KEYS.savedChats, JSON.stringify(nextSavedChats));
       } catch {
         // Ignore storage quota issues in private browsing
       }
@@ -137,16 +170,16 @@ export function useChitprakritiStore() {
 
   useEffect(() => {
     if (!user && authReady) {
-      persistGuest(sources, memories, artifacts, messages);
+      persistGuest(sources, memories, artifacts, messages, workplaces, savedChats);
     }
-  }, [user, authReady, sources, memories, artifacts, messages, persistGuest]);
+  }, [user, authReady, sources, memories, artifacts, messages, workplaces, savedChats, persistGuest]);
 
   const ensureUserRoot = useCallback(async (u: User) => {
     const userRef = doc(db, 'users', u.uid);
     try {
       const snap = await getDoc(userRef);
       if (!snap.exists()) {
-        const displayName = (u.displayName || u.email || 'Chitprakriti Explorer').slice(0, 120);
+        const displayName = (u.displayName || u.email || 'Markov Explorer').slice(0, 120);
         const payload: Record<string, unknown> = {
           uid: u.uid,
           displayName,
@@ -157,16 +190,42 @@ export function useChitprakritiStore() {
           payload.photoUrl = u.photoURL.slice(0, 512);
         }
         await setDoc(userRef, payload);
+        return null;
       }
+      return snap.data() as { themeMode?: unknown; chatTheme?: unknown };
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, `users/${u.uid}`);
     }
   }, []);
 
+  const syncThemePreferencesToCloud = useCallback(
+    async (mode: ThemeMode, chatTheme: ChatThemeId) => {
+      if (!user) return;
+      const userRef = doc(db, 'users', user.uid);
+      try {
+        await ensureUserRoot(user);
+        await updateDoc(userRef, {
+          themeMode: mode,
+          chatTheme,
+          updatedAt: serverTimestamp(),
+        });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.UPDATE, `users/${user.uid}`);
+      }
+    },
+    [user, ensureUserRoot]
+  );
+
   const loadCloudWorkspace = useCallback(
     async (u: User) => {
       setLoadingData(true);
-      await ensureUserRoot(u);
+      const profileData = await ensureUserRoot(u);
+      if (profileData && (profileData.themeMode || profileData.chatTheme)) {
+        setRemoteThemePrefs({
+          themeMode: profileData.themeMode,
+          chatTheme: profileData.chatTheme,
+        });
+      }
 
       const loadCollection = async <T>(
         sub: string,
@@ -187,7 +246,14 @@ export function useChitprakritiStore() {
       };
 
       try {
-        const [cloudSources, cloudMemories, cloudArtifacts, cloudMessages] = await Promise.all([
+        const [
+          cloudSources,
+          cloudMemories,
+          cloudArtifacts,
+          cloudMessages,
+          cloudWorkplaces,
+          cloudSavedChats,
+        ] = await Promise.all([
           loadCollection<DataSource>('sources', (d) => ({
             id: String(d.id),
             ownerId: String(d.ownerId),
@@ -245,7 +311,54 @@ export function useChitprakritiStore() {
               : undefined,
             createdAtMs: tsToMs(d.createdAt),
           })),
+          loadCollection<Workplace>('workplaces', (d) => ({
+            id: String(d.id),
+            ownerId: String(d.ownerId),
+            name: String(d.name),
+            description: typeof d.description === 'string' ? d.description : undefined,
+            accent: (d.accent as WorkplaceAccent) || 'ocean',
+            linkedRepos: Array.isArray(d.linkedRepos) ? (d.linkedRepos as string[]) : [],
+            chatCount: Number(d.chatCount ?? 0),
+            createdAtMs: tsToMs(d.createdAt),
+            updatedAtMs: tsToMs(d.updatedAt),
+          })),
+          loadCollection<SavedChat>('savedChats', (d) => ({
+            id: String(d.id),
+            ownerId: String(d.ownerId),
+            workplaceId: String(d.workplaceId),
+            title: String(d.title),
+            summary: typeof d.summary === 'string' ? d.summary : undefined,
+            linkedRepo: typeof d.linkedRepo === 'string' ? d.linkedRepo : undefined,
+            messages: Array.isArray(d.messages)
+              ? (d.messages as SavedChat['messages'])
+              : [],
+            messageCount: Number(d.messageCount ?? 0),
+            createdAtMs: tsToMs(d.createdAt),
+            updatedAtMs: tsToMs(d.updatedAt),
+          })),
         ]);
+
+        // Seed starter workplaces once if signed-in user has none yet
+        let finalWorkplaces = cloudWorkplaces;
+        if (cloudWorkplaces.length === 0) {
+          const starter = createSeedWorkplaces(u.uid);
+          const batch = writeBatch(db);
+          for (const wp of starter) {
+            batch.set(doc(db, `users/${u.uid}/workplaces/${wp.id}`), {
+              id: wp.id,
+              ownerId: u.uid,
+              name: wp.name,
+              description: wp.description ?? '',
+              accent: wp.accent,
+              linkedRepos: wp.linkedRepos,
+              chatCount: 0,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          }
+          await batch.commit();
+          finalWorkplaces = starter;
+        }
 
         setSources(cloudSources.sort((a, b) => b.updatedAtMs - a.updatedAtMs));
         setMemories(cloudMemories.sort((a, b) => b.updatedAtMs - a.updatedAtMs));
@@ -255,6 +368,8 @@ export function useChitprakritiStore() {
             .filter((m) => !isLegacyIntroMessage(m.text, m.id))
             .sort((a, b) => a.createdAtMs - b.createdAtMs)
         );
+        setWorkplaces(finalWorkplaces.sort((a, b) => b.updatedAtMs - a.updatedAtMs));
+        setSavedChats(cloudSavedChats.sort((a, b) => b.updatedAtMs - a.updatedAtMs));
       } finally {
         setLoadingData(false);
       }
@@ -273,6 +388,8 @@ export function useChitprakritiStore() {
         setMemories(loadGuestList(LS_KEYS.memories, () => createSeedMemories(GUEST_UID)));
         setArtifacts(loadGuestList(LS_KEYS.artifacts, () => createSeedArtifacts(GUEST_UID)));
         setMessages(loadGuestList(LS_KEYS.messages, () => createSeedMessages(GUEST_UID)));
+        setWorkplaces(loadGuestList(LS_KEYS.workplaces, () => createSeedWorkplaces(GUEST_UID)));
+        setSavedChats(loadGuestList(LS_KEYS.savedChats, () => []));
       }
     });
     return unsub;
@@ -281,7 +398,7 @@ export function useChitprakritiStore() {
   const signInWithGoogle = useCallback(async () => {
     setAuthError(null);
     try {
-      await signInWithPopup(auth, googleProvider);
+      await signInWithGoogleWorkspace();
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unable to sign in with Google.';
       setAuthError(msg);
@@ -289,7 +406,7 @@ export function useChitprakritiStore() {
   }, []);
 
   const signOutUser = useCallback(async () => {
-    await signOut(auth);
+    await signOutGoogleWorkspace();
   }, []);
 
   const addSourceWithMemories = useCallback(
@@ -497,6 +614,9 @@ export function useChitprakritiStore() {
         ownerId,
         text: msg.text.slice(0, 12000),
         citedSourceIds: msg.citedSourceIds?.slice(0, 10),
+        images: msg.images?.slice(0, 3),
+        generatedImageUrl: msg.generatedImageUrl,
+        generatedImagePrompt: msg.generatedImagePrompt?.slice(0, 500),
         createdAtMs: now,
       };
 
@@ -527,6 +647,251 @@ export function useChitprakritiStore() {
     },
     [user]
   );
+
+  const createWorkplace = useCallback(
+    async (
+      name: string,
+      description = '',
+      accent: WorkplaceAccent = 'ocean'
+    ): Promise<Workplace> => {
+      const ownerId = user?.uid ?? GUEST_UID;
+      const wp = createWorkplaceRecord(ownerId, name, description, accent);
+      setWorkplaces((prev) => [wp, ...prev]);
+
+      if (user) {
+        await ensureUserRoot(user);
+        const wpPath = `users/${user.uid}/workplaces/${wp.id}`;
+        try {
+          const payload: Record<string, unknown> = {
+            id: wp.id,
+            ownerId: user.uid,
+            name: wp.name,
+            accent: wp.accent,
+            linkedRepos: wp.linkedRepos,
+            chatCount: 0,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          };
+          if (wp.description) payload.description = wp.description;
+          await setDoc(doc(db, wpPath), payload);
+        } catch (err) {
+          handleFirestoreError(err, OperationType.CREATE, wpPath);
+        }
+      }
+
+      return wp;
+    },
+    [user, ensureUserRoot]
+  );
+
+  const deleteWorkplace = useCallback(
+    async (workplaceId: string) => {
+      const chatsToRemove = savedChats.filter((c) => c.workplaceId === workplaceId);
+      setSavedChats((prev) => prev.filter((c) => c.workplaceId !== workplaceId));
+      setWorkplaces((prev) => prev.filter((w) => w.id !== workplaceId));
+
+      if (user) {
+        const wpPath = `users/${user.uid}/workplaces/${workplaceId}`;
+        try {
+          for (const chat of chatsToRemove) {
+            await deleteDoc(doc(db, `users/${user.uid}/savedChats/${chat.id}`));
+          }
+          await deleteDoc(doc(db, wpPath));
+        } catch (err) {
+          handleFirestoreError(err, OperationType.DELETE, wpPath);
+        }
+      }
+    },
+    [user, savedChats]
+  );
+
+  const linkRepoToWorkplace = useCallback(
+    async (workplaceId: string, repoFullName: string) => {
+      const cleanRepo = repoFullName.trim().slice(0, 160);
+      if (!cleanRepo) return;
+
+      const target = workplaces.find((w) => w.id === workplaceId);
+      if (!target) return;
+      if (target.linkedRepos.includes(cleanRepo)) return;
+
+      const nextRepos = [cleanRepo, ...target.linkedRepos].slice(0, 12);
+      const now = Date.now();
+
+      setWorkplaces((prev) =>
+        prev.map((w) =>
+          w.id === workplaceId ? { ...w, linkedRepos: nextRepos, updatedAtMs: now } : w
+        )
+      );
+
+      if (user) {
+        const wpPath = `users/${user.uid}/workplaces/${workplaceId}`;
+        try {
+          await updateDoc(doc(db, wpPath), {
+            linkedRepos: nextRepos,
+            updatedAt: serverTimestamp(),
+          });
+        } catch (err) {
+          handleFirestoreError(err, OperationType.UPDATE, wpPath);
+        }
+      }
+    },
+    [user, workplaces]
+  );
+
+  const unlinkRepoFromWorkplace = useCallback(
+    async (workplaceId: string, repoFullName: string) => {
+      const target = workplaces.find((w) => w.id === workplaceId);
+      if (!target) return;
+
+      const nextRepos = target.linkedRepos.filter((r) => r !== repoFullName);
+      const now = Date.now();
+
+      setWorkplaces((prev) =>
+        prev.map((w) =>
+          w.id === workplaceId ? { ...w, linkedRepos: nextRepos, updatedAtMs: now } : w
+        )
+      );
+
+      if (user) {
+        const wpPath = `users/${user.uid}/workplaces/${workplaceId}`;
+        try {
+          await updateDoc(doc(db, wpPath), {
+            linkedRepos: nextRepos,
+            updatedAt: serverTimestamp(),
+          });
+        } catch (err) {
+          handleFirestoreError(err, OperationType.UPDATE, wpPath);
+        }
+      }
+    },
+    [user, workplaces]
+  );
+
+  const saveChatToWorkplace = useCallback(
+    async (params: {
+      workplaceId: string;
+      title: string;
+      messagesToSave: AgentMessage[];
+      linkedRepo?: string;
+    }): Promise<SavedChat> => {
+      const ownerId = user?.uid ?? GUEST_UID;
+      const saved = createSavedChatRecord({
+        ownerId,
+        workplaceId: params.workplaceId,
+        title: params.title,
+        messages: params.messagesToSave,
+        linkedRepo: params.linkedRepo,
+      });
+
+      const targetWp = workplaces.find((w) => w.id === params.workplaceId);
+      const nextCount = Math.min(500, (targetWp?.chatCount ?? 0) + 1);
+      const nextRepos =
+        saved.linkedRepo && targetWp && !targetWp.linkedRepos.includes(saved.linkedRepo)
+          ? [saved.linkedRepo, ...targetWp.linkedRepos].slice(0, 12)
+          : targetWp?.linkedRepos;
+
+      setSavedChats((prev) => [saved, ...prev]);
+      setWorkplaces((prev) =>
+        prev.map((w) =>
+          w.id === params.workplaceId
+            ? {
+                ...w,
+                chatCount: nextCount,
+                linkedRepos: nextRepos ?? w.linkedRepos,
+                updatedAtMs: saved.updatedAtMs,
+              }
+            : w
+        )
+      );
+
+      if (user) {
+        await ensureUserRoot(user);
+        const chatPath = `users/${user.uid}/savedChats/${saved.id}`;
+        try {
+          const payload: Record<string, unknown> = {
+            id: saved.id,
+            ownerId: user.uid,
+            workplaceId: saved.workplaceId,
+            title: saved.title,
+            messages: saved.messages,
+            messageCount: saved.messageCount,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          };
+          if (saved.summary) payload.summary = saved.summary;
+          if (saved.linkedRepo) payload.linkedRepo = saved.linkedRepo;
+          await setDoc(doc(db, chatPath), payload);
+
+          const wpUpdate: Record<string, unknown> = {
+            chatCount: nextCount,
+            updatedAt: serverTimestamp(),
+          };
+          if (nextRepos) wpUpdate.linkedRepos = nextRepos;
+          await updateDoc(doc(db, `users/${user.uid}/workplaces/${saved.workplaceId}`), wpUpdate);
+        } catch (err) {
+          handleFirestoreError(err, OperationType.CREATE, chatPath);
+        }
+      }
+
+      return saved;
+    },
+    [user, workplaces, ensureUserRoot]
+  );
+
+  const deleteSavedChat = useCallback(
+    async (chatId: string) => {
+      const existing = savedChats.find((c) => c.id === chatId);
+      setSavedChats((prev) => prev.filter((c) => c.id !== chatId));
+      if (existing) {
+        setWorkplaces((prev) =>
+          prev.map((w) =>
+            w.id === existing.workplaceId
+              ? { ...w, chatCount: Math.max(0, w.chatCount - 1) }
+              : w
+          )
+        );
+      }
+
+      if (user) {
+        const chatPath = `users/${user.uid}/savedChats/${chatId}`;
+        try {
+          await deleteDoc(doc(db, chatPath));
+          if (existing) {
+            const wp = workplaces.find((w) => w.id === existing.workplaceId);
+            if (wp) {
+              await updateDoc(doc(db, `users/${user.uid}/workplaces/${wp.id}`), {
+                chatCount: Math.max(0, wp.chatCount - 1),
+                updatedAt: serverTimestamp(),
+              });
+            }
+          }
+        } catch (err) {
+          handleFirestoreError(err, OperationType.DELETE, chatPath);
+        }
+      }
+    },
+    [user, savedChats, workplaces]
+  );
+
+  const loadSavedChatIntoSession = useCallback(
+    (saved: SavedChat) => {
+      const ownerId = user?.uid ?? GUEST_UID;
+      const hydrated: AgentMessage[] = saved.messages.map((m, idx) => ({
+        id: m.id || `loaded_${saved.id}_${idx}`,
+        ownerId,
+        role: m.role,
+        mode: 'auto',
+        text: m.text,
+        createdAtMs: m.createdAtMs || saved.createdAtMs + idx,
+      }));
+      setMessages(hydrated);
+    },
+    [user]
+  );
+
+  const startFreshChat = useCallback(() => {
+    setMessages([]);
+  }, []);
 
   const seedStarterWorkspaceToCloud = useCallback(async () => {
     if (!user) return;
@@ -594,11 +959,14 @@ export function useChitprakritiStore() {
     const m = createSeedMemories(GUEST_UID);
     const a = createSeedArtifacts(GUEST_UID);
     const msg = createSeedMessages(GUEST_UID);
+    const wp = createSeedWorkplaces(GUEST_UID);
     setSources(s);
     setMemories(m);
     setArtifacts(a);
     setMessages(msg);
-    persistGuest(s, m, a, msg);
+    setWorkplaces(wp);
+    setSavedChats([]);
+    persistGuest(s, m, a, msg, wp, []);
   }, [user, persistGuest]);
 
   return {
@@ -611,6 +979,8 @@ export function useChitprakritiStore() {
     memories,
     artifacts,
     messages,
+    workplaces,
+    savedChats,
     signInWithGoogle,
     signOutUser,
     addSourceWithMemories,
@@ -618,7 +988,17 @@ export function useChitprakritiStore() {
     deleteMemory,
     upsertArtifact,
     appendMessage,
+    createWorkplace,
+    deleteWorkplace,
+    linkRepoToWorkplace,
+    unlinkRepoFromWorkplace,
+    saveChatToWorkplace,
+    deleteSavedChat,
+    loadSavedChatIntoSession,
+    startFreshChat,
     seedStarterWorkspaceToCloud,
     resetGuestWorkspace,
+    syncThemePreferencesToCloud,
+    remoteThemePrefs,
   };
 }

@@ -1,8 +1,8 @@
-# Chitprakriti Firestore Security Specification
+# Markov Firestore Security Specification
 
 ## 1. Data Invariants
-1. Every document under `/users/{userId}` and its subcollections (`sources`, `memories`, `artifacts`, `messages`) is strictly owned by `userId`, and `request.auth.uid == userId` with `request.auth.token.email_verified == true`.
-2. Every subcollection write requires the parent `/users/{userId}` profile document to exist (`Master Gate`).
+1. Every document under `/users/{userId}` and its subcollections (`sources`, `memories`, `artifacts`, `messages`, `workplaces`, `savedChats`) is strictly owned by `userId`, and `request.auth.uid == userId` with `request.auth.token.email_verified == true`.
+2. Every subcollection write requires the parent `/users/{userId}` profile document to exist (`Master Gate`), and every `savedChats` create/update verifies the referenced `workplaceId` exists under `/users/{userId}/workplaces`.
 3. Every `ownerId` and `uid` field must match `request.auth.uid` on create and remain immutable on update.
 4. Every `createdAt` timestamp must equal `request.time` on create and remain immutable on update; `updatedAt` must equal `request.time` on create and update.
 5. Every string field enforces strict `.size()` bounds; every array field enforces strict `.size() <= MAX` bounds and element type checks; every document ID matches `^[a-zA-Z0-9_\-]+$` with length `<= 128`.

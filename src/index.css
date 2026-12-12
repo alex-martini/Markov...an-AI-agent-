@@ -1,11 +1,79 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
   :root {
     --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-    --font-display: 'Fraunces', Georgia, serif;
+    --font-display: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
     --font-electronic: 'Orbitron', 'JetBrains Mono', monospace;
+
+    /* Default Chat Theme: Liquid Frost (Light) */
+    --chat-user-bg: linear-gradient(180deg, #1E293B 0%, #0F172A 100%);
+    --chat-user-border: rgba(255, 255, 255, 0.28);
+    --chat-assistant-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.82) 0%, rgba(248, 251, 255, 0.68) 100%);
+    --chat-assistant-border: rgba(255, 255, 255, 0.9);
+    --chat-accent: #0EA5E9;
+  }
+
+  :root.dark {
+    --chat-user-bg: linear-gradient(180deg, #0284C7 0%, #0369A1 100%);
+    --chat-user-border: rgba(125, 211, 252, 0.34);
+    --chat-assistant-bg: linear-gradient(155deg, rgba(22, 31, 48, 0.88) 0%, rgba(15, 23, 42, 0.8) 100%);
+    --chat-assistant-border: rgba(148, 163, 184, 0.18);
+    --chat-accent: #38BDF8;
+  }
+
+  /* Chat Themes — Light Mode */
+  [data-chat-theme="sky"] {
+    --chat-user-bg: linear-gradient(180deg, #0369A1 0%, #075985 100%);
+    --chat-assistant-bg: linear-gradient(155deg, rgba(240, 249, 255, 0.9) 0%, rgba(224, 242, 254, 0.72) 100%);
+    --chat-assistant-border: rgba(186, 230, 253, 0.9);
+    --chat-accent: #0284C7;
+  }
+  [data-chat-theme="emerald"] {
+    --chat-user-bg: linear-gradient(180deg, #065F46 0%, #064E3B 100%);
+    --chat-assistant-bg: linear-gradient(155deg, rgba(236, 253, 245, 0.9) 0%, rgba(209, 250, 229, 0.68) 100%);
+    --chat-assistant-border: rgba(167, 243, 208, 0.85);
+    --chat-accent: #10B981;
+  }
+  [data-chat-theme="amber"] {
+    --chat-user-bg: linear-gradient(180deg, #92400E 0%, #78350F 100%);
+    --chat-assistant-bg: linear-gradient(155deg, rgba(255, 251, 235, 0.92) 0%, rgba(254, 243, 199, 0.7) 100%);
+    --chat-assistant-border: rgba(253, 230, 138, 0.85);
+    --chat-accent: #D97706;
+  }
+  [data-chat-theme="violet"] {
+    --chat-user-bg: linear-gradient(180deg, #4C1D95 0%, #3B0764 100%);
+    --chat-assistant-bg: linear-gradient(155deg, rgba(245, 243, 255, 0.92) 0%, rgba(237, 233, 254, 0.72) 100%);
+    --chat-assistant-border: rgba(221, 214, 254, 0.88);
+    --chat-accent: #7C3AED;
+  }
+
+  /* Chat Themes — Dark Mode */
+  .dark[data-chat-theme="sky"] {
+    --chat-user-bg: linear-gradient(180deg, #0EA5E9 0%, #0284C7 100%);
+    --chat-assistant-bg: linear-gradient(155deg, rgba(12, 38, 61, 0.88) 0%, rgba(15, 29, 48, 0.82) 100%);
+    --chat-assistant-border: rgba(56, 189, 248, 0.22);
+    --chat-accent: #38BDF8;
+  }
+  .dark[data-chat-theme="emerald"] {
+    --chat-user-bg: linear-gradient(180deg, #059669 0%, #047857 100%);
+    --chat-assistant-bg: linear-gradient(155deg, rgba(11, 41, 34, 0.88) 0%, rgba(12, 28, 26, 0.82) 100%);
+    --chat-assistant-border: rgba(52, 211, 153, 0.22);
+    --chat-accent: #34D399;
+  }
+  .dark[data-chat-theme="amber"] {
+    --chat-user-bg: linear-gradient(180deg, #D97706 0%, #B45309 100%);
+    --chat-assistant-bg: linear-gradient(155deg, rgba(41, 30, 18, 0.88) 0%, rgba(28, 22, 16, 0.82) 100%);
+    --chat-assistant-border: rgba(251, 191, 36, 0.22);
+    --chat-accent: #FBBF24;
+  }
+  .dark[data-chat-theme="violet"] {
+    --chat-user-bg: linear-gradient(180deg, #7C3AED 0%, #6D28D9 100%);
+    --chat-assistant-bg: linear-gradient(155deg, rgba(33, 22, 56, 0.88) 0%, rgba(22, 17, 38, 0.82) 100%);
+    --chat-assistant-border: rgba(167, 139, 250, 0.24);
+    --chat-accent: #A78BFA;
   }
 
   html {
@@ -15,10 +83,342 @@
   }
 
   body {
-    background-color: #F6F8FB;
+    background-color: #F4F7FB;
     color: #0F172A;
     margin: 0;
     overflow-x: hidden;
+    transition: background-color 0.25s ease, color 0.25s ease;
+  }
+
+  .dark body {
+    background-color: #090D16;
+    color: #F1F5F9;
+  }
+}
+
+@layer components {
+  /* Soothing, GPU-efficient Frosted Liquid Glass (Light + Dark) */
+  .liquid-glass {
+    position: relative;
+    background: linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.74) 0%,
+      rgba(246, 250, 255, 0.6) 100%
+    );
+    backdrop-filter: blur(14px) saturate(150%);
+    -webkit-backdrop-filter: blur(14px) saturate(150%);
+    border: 1px solid rgba(255, 255, 255, 0.88);
+    box-shadow:
+      0 14px 36px -12px rgba(51, 65, 85, 0.1),
+      0 4px 12px -4px rgba(51, 65, 85, 0.04),
+      inset 0 1px 1px 0 rgba(255, 255, 255, 0.96),
+      inset 0 -1px 1.5px 0 rgba(148, 163, 184, 0.14);
+    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+      background 0.25s ease,
+      border-color 0.25s ease;
+  }
+
+  .dark .liquid-glass {
+    background: linear-gradient(
+      145deg,
+      rgba(19, 27, 42, 0.84) 0%,
+      rgba(13, 19, 31, 0.76) 100%
+    );
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    box-shadow:
+      0 16px 40px -12px rgba(0, 0, 0, 0.55),
+      0 4px 12px -4px rgba(0, 0, 0, 0.35),
+      inset 0 1px 1px 0 rgba(255, 255, 255, 0.12),
+      inset 0 -1px 1.5px 0 rgba(0, 0, 0, 0.35);
+  }
+
+  /* High-Clarity Clear Optical Liquid Glass for Floating Nav Pill & Text Pill */
+  .liquid-glass-clear {
+    position: relative;
+    background: linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.44) 0%,
+      rgba(239, 246, 255, 0.26) 50%,
+      rgba(255, 255, 255, 0.38) 100%
+    );
+    backdrop-filter: blur(16px) saturate(175%) brightness(1.04);
+    -webkit-backdrop-filter: blur(16px) saturate(175%) brightness(1.04);
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    box-shadow:
+      0 18px 42px -12px rgba(30, 41, 59, 0.13),
+      0 6px 16px -4px rgba(59, 130, 246, 0.08),
+      inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.96),
+      inset 0 -1.5px 2px 0 rgba(148, 163, 184, 0.18);
+    transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 0.28s cubic-bezier(0.16, 1, 0.3, 1),
+      border-radius 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .dark .liquid-glass-clear {
+    background: linear-gradient(
+      135deg,
+      rgba(22, 31, 48, 0.72) 0%,
+      rgba(15, 23, 42, 0.6) 50%,
+      rgba(24, 34, 54, 0.68) 100%
+    );
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    box-shadow:
+      0 18px 42px -12px rgba(0, 0, 0, 0.6),
+      0 6px 16px -4px rgba(14, 165, 233, 0.12),
+      inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.14),
+      inset 0 -1.5px 2px 0 rgba(0, 0, 0, 0.4);
+  }
+
+  .liquid-glass-clear::before {
+    content: '';
+    position: absolute;
+    inset: 1px;
+    border-radius: inherit;
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.56) 0%,
+      rgba(255, 255, 255, 0.08) 40%,
+      rgba(255, 255, 255, 0) 68%,
+      rgba(191, 219, 254, 0.14) 100%
+    );
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .dark .liquid-glass-clear::before {
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.1) 0%,
+      rgba(255, 255, 255, 0.02) 40%,
+      rgba(255, 255, 255, 0) 70%,
+      rgba(56, 189, 248, 0.08) 100%
+    );
+  }
+
+  /* Lightweight Nested Glass Card */
+  .liquid-glass-card {
+    background: linear-gradient(
+      155deg,
+      rgba(255, 255, 255, 0.78) 0%,
+      rgba(248, 251, 255, 0.66) 100%
+    );
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    box-shadow:
+      0 10px 26px -10px rgba(71, 85, 105, 0.09),
+      0 2px 6px -2px rgba(71, 85, 105, 0.04),
+      inset 0 1px 1px 0 rgba(255, 255, 255, 0.95);
+    transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .dark .liquid-glass-card {
+    background: linear-gradient(
+      155deg,
+      rgba(24, 33, 50, 0.88) 0%,
+      rgba(15, 23, 42, 0.8) 100%
+    );
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    box-shadow:
+      0 10px 26px -10px rgba(0, 0, 0, 0.45),
+      0 2px 6px -2px rgba(0, 0, 0, 0.25),
+      inset 0 1px 1px 0 rgba(255, 255, 255, 0.09);
+  }
+
+  /* Theme-Reactive Chat Bubbles */
+  .chat-bubble-assistant {
+    background: var(--chat-assistant-bg);
+    border: 1px solid var(--chat-assistant-border);
+    box-shadow:
+      0 10px 26px -10px rgba(71, 85, 105, 0.09),
+      0 2px 6px -2px rgba(71, 85, 105, 0.04),
+      inset 0 1px 1px 0 rgba(255, 255, 255, 0.65);
+    transition: background 0.28s ease, border-color 0.28s ease;
+  }
+
+  .dark .chat-bubble-assistant {
+    box-shadow:
+      0 12px 28px -10px rgba(0, 0, 0, 0.48),
+      inset 0 1px 1px 0 rgba(255, 255, 255, 0.08);
+  }
+
+  .chat-bubble-user {
+    background: var(--chat-user-bg);
+    border: 1px solid var(--chat-user-border);
+    box-shadow:
+      0 8px 18px -4px rgba(15, 23, 42, 0.24),
+      inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.34),
+      inset 0 -2px 3px 0 rgba(0, 0, 0, 0.32);
+    color: #FFFFFF;
+    transition: background 0.28s ease, border-color 0.28s ease;
+  }
+
+  /* Tactile Beveled Buttons */
+  .btn-bevel {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.97) 0%, rgba(241, 245, 249, 0.92) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.96);
+    box-shadow:
+      0 4px 10px -2px rgba(15, 23, 42, 0.06),
+      0 1px 2px 0 rgba(15, 23, 42, 0.04),
+      inset 0 1.5px 1px 0 #ffffff,
+      inset 0 -1.5px 2px 0 rgba(148, 163, 184, 0.26);
+    color: #0F172A;
+    transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 0.18s cubic-bezier(0.16, 1, 0.3, 1),
+      opacity 0.18s ease,
+      background 0.2s ease,
+      color 0.2s ease;
+  }
+
+  .dark .btn-bevel {
+    background: linear-gradient(180deg, rgba(35, 47, 69, 0.96) 0%, rgba(23, 32, 48, 0.94) 100%);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    box-shadow:
+      0 4px 12px -2px rgba(0, 0, 0, 0.38),
+      inset 0 1px 1px 0 rgba(255, 255, 255, 0.14),
+      inset 0 -1.5px 2px 0 rgba(0, 0, 0, 0.45);
+    color: #F1F5F9;
+  }
+
+  .btn-bevel:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow:
+      0 7px 16px -4px rgba(15, 23, 42, 0.1),
+      0 2px 4px 0 rgba(15, 23, 42, 0.05),
+      inset 0 1.5px 1px 0 #ffffff,
+      inset 0 -1.5px 2px 0 rgba(148, 163, 184, 0.32);
+  }
+
+  .dark .btn-bevel:hover:not(:disabled) {
+    box-shadow:
+      0 8px 18px -4px rgba(0, 0, 0, 0.5),
+      inset 0 1px 1px 0 rgba(255, 255, 255, 0.2),
+      inset 0 -1.5px 2px 0 rgba(0, 0, 0, 0.5);
+  }
+
+  .btn-bevel:active:not(:disabled) {
+    transform: translateY(1px) scale(0.975);
+    box-shadow:
+      0 2px 5px rgba(15, 23, 42, 0.07),
+      inset 0 2px 4px 0 rgba(15, 23, 42, 0.11);
+  }
+
+  .btn-bevel-primary {
+    background: linear-gradient(180deg, #1E293B 0%, #0F172A 100%);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    box-shadow:
+      0 6px 15px -3px rgba(15, 23, 42, 0.22),
+      0 2px 5px 0 rgba(15, 23, 42, 0.12),
+      inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.38),
+      inset 0 -2px 3px 0 rgba(0, 0, 0, 0.36);
+    color: #FFFFFF;
+    transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 0.18s cubic-bezier(0.16, 1, 0.3, 1),
+      opacity 0.18s ease;
+  }
+
+  .dark .btn-bevel-primary {
+    background: linear-gradient(180deg, #0284C7 0%, #0369A1 100%);
+    border: 1px solid rgba(125, 211, 252, 0.36);
+    box-shadow:
+      0 6px 16px -3px rgba(2, 132, 199, 0.35),
+      0 2px 6px 0 rgba(0, 0, 0, 0.35),
+      inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.35),
+      inset 0 -2px 3px 0 rgba(0, 0, 0, 0.35);
+    color: #FFFFFF;
+  }
+
+  .btn-bevel-primary:hover:not(:disabled) {
+    transform: translateY(-1px) scale(1.015);
+    box-shadow:
+      0 9px 20px -4px rgba(15, 23, 42, 0.28),
+      0 4px 9px 0 rgba(15, 23, 42, 0.15),
+      inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.48),
+      inset 0 -2px 3px 0 rgba(0, 0, 0, 0.4);
+  }
+
+  .btn-bevel-primary:active:not(:disabled) {
+    transform: translateY(1px) scale(0.97);
+    box-shadow:
+      0 2px 6px rgba(15, 23, 42, 0.18),
+      inset 0 2px 4px 0 rgba(0, 0, 0, 0.45);
+  }
+
+  .btn-bevel-active {
+    background: linear-gradient(180deg, #0F172A 0%, #1E293B 100%);
+    border: 1px solid rgba(255, 255, 255, 0.32);
+    box-shadow:
+      0 5px 14px -2px rgba(15, 23, 42, 0.22),
+      inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.38),
+      inset 0 -2px 3px 0 rgba(0, 0, 0, 0.36);
+    color: #FFFFFF;
+  }
+
+  .dark .btn-bevel-active {
+    background: linear-gradient(180deg, #0284C7 0%, #0369A1 100%);
+    border: 1px solid rgba(125, 211, 252, 0.4);
+    box-shadow:
+      0 5px 14px -2px rgba(2, 132, 199, 0.38),
+      inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.32),
+      inset 0 -2px 3px 0 rgba(0, 0, 0, 0.36);
+    color: #FFFFFF;
+  }
+
+  /* Official Google Sign-In Material Button */
+  .gsi-material-button {
+    -moz-user-select: none;
+    -webkit-user-select: none;
+    -ms-user-select: none;
+    background-color: #ffffff;
+    border: 1px solid #747775;
+    border-radius: 9999px;
+    box-sizing: border-box;
+    color: #1f1f1f;
+    cursor: pointer;
+    font-family: var(--font-sans);
+    font-size: 14px;
+    font-weight: 500;
+    height: 42px;
+    letter-spacing: 0.25px;
+    outline: none;
+    overflow: hidden;
+    padding: 0 16px;
+    position: relative;
+    text-align: center;
+    transition: background-color 0.2s, border-color 0.2s, box-shadow 0.2s;
+    vertical-align: middle;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .dark .gsi-material-button {
+    background-color: #131314;
+    border-color: #8e918f;
+    color: #e3e3e3;
+  }
+
+  .gsi-material-button:hover:not(:disabled) {
+    box-shadow: 0 1px 2px 0 rgba(60, 64, 67, 0.3), 0 1px 3px 1px rgba(60, 64, 67, 0.15);
+  }
+
+  .gsi-material-button:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+
+  .gsi-material-button-content-wrapper {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    position: relative;
+  }
+
+  .gsi-material-button-icon {
+    height: 18px;
+    width: 18px;
+    flex-shrink: 0;
   }
 }
 
@@ -43,212 +443,28 @@
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* Apple Light Liquid Glass - Crystal Translucency & Specular Refraction */
-.liquid-glass {
-  background: rgba(255, 255, 255, 0.68);
-  backdrop-filter: blur(42px) saturate(210%);
-  -webkit-backdrop-filter: blur(42px) saturate(210%);
-  border: 1.5px solid rgba(255, 255, 255, 0.85);
-  box-shadow: 
-    0 24px 60px -12px rgba(100, 116, 139, 0.16),
-    0 8px 24px -4px rgba(100, 116, 139, 0.08),
-    inset 0 1.5px 2px 0 rgba(255, 255, 255, 1),
-    inset 0 -1.5px 2px 0 rgba(203, 213, 225, 0.35);
-  transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-  border-radius: 2.5rem;
-}
-
-.liquid-glass-card {
-  background: rgba(255, 255, 255, 0.62);
-  backdrop-filter: blur(34px) saturate(200%);
-  -webkit-backdrop-filter: blur(34px) saturate(200%);
-  border: 1.5px solid rgba(255, 255, 255, 0.88);
-  box-shadow: 
-    0 16px 40px -8px rgba(100, 116, 139, 0.1),
-    0 4px 12px -2px rgba(100, 116, 139, 0.05),
-    inset 0 1.5px 1.5px 0 #FFFFFF,
-    inset 0 -1px 2px 0 rgba(203, 213, 225, 0.3);
-  transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
-  border-radius: 2rem;
-}
-
-/* 3D Tactile Beveled Buttons (Apple visionOS / iOS specular bevels) */
-.btn-bevel {
-  background: linear-gradient(180deg, #FFFFFF 0%, #F1F5F9 100%);
-  border: 1px solid rgba(255, 255, 255, 0.95);
-  box-shadow: 
-    0 4px 14px -2px rgba(15, 23, 42, 0.08),
-    0 1px 3px 0 rgba(15, 23, 42, 0.04),
-    inset 0 1.5px 1.5px 0 #FFFFFF,
-    inset 0 -1.5px 2px 0 rgba(148, 163, 184, 0.35);
-  color: #0F172A;
-  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.btn-bevel:hover {
-  background: linear-gradient(180deg, #FFFFFF 0%, #E2E8F0 100%);
-  transform: translateY(-1.5px);
-  box-shadow: 
-    0 8px 22px -4px rgba(15, 23, 42, 0.12),
-    0 2px 6px 0 rgba(15, 23, 42, 0.06),
-    inset 0 1.5px 1.5px 0 #FFFFFF,
-    inset 0 -1.5px 2px 0 rgba(148, 163, 184, 0.45);
-}
-
-.btn-bevel:active {
-  transform: translateY(1px) scale(0.98);
-  box-shadow: 
-    0 2px 6px rgba(15, 23, 42, 0.08),
-    inset 0 2px 4px 0 rgba(15, 23, 42, 0.14);
-}
-
-.btn-bevel-primary {
-  background: linear-gradient(180deg, #1E293B 0%, #0F172A 100%);
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  box-shadow: 
-    0 6px 18px -3px rgba(15, 23, 42, 0.25),
-    0 2px 6px 0 rgba(15, 23, 42, 0.15),
-    inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.45),
-    inset 0 -2px 3px 0 rgba(0, 0, 0, 0.4);
-  color: #FFFFFF;
-  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.btn-bevel-primary:hover:not(:disabled) {
-  background: linear-gradient(180deg, #334155 0%, #1E293B 100%);
-  transform: translateY(-1.5px) scale(1.02);
-  box-shadow: 
-    0 10px 25px -4px rgba(15, 23, 42, 0.35),
-    0 4px 10px 0 rgba(15, 23, 42, 0.2),
-    inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.6),
-    inset 0 -2px 3px 0 rgba(0, 0, 0, 0.45);
-}
-
-.btn-bevel-primary:active:not(:disabled) {
-  transform: translateY(1px) scale(0.97);
-  box-shadow: 
-    0 2px 6px rgba(15, 23, 42, 0.2),
-    inset 0 2.5px 5px 0 rgba(0, 0, 0, 0.5);
-}
-
-.btn-bevel-active {
-  background: linear-gradient(180deg, #0F172A 0%, #1E293B 100%);
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  box-shadow: 
-    0 5px 16px -2px rgba(15, 23, 42, 0.28),
-    inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.45),
-    inset 0 -2px 3px 0 rgba(0, 0, 0, 0.4);
-  color: #FFFFFF;
-}
-
-/* Fluid Spring Message Bubble Entrance */
-.message-spring-in {
-  animation: messageSpring 0.45s cubic-bezier(0.16, 1.35, 0.45, 1) forwards;
-}
-
-@keyframes messageSpring {
-  0% {
-    opacity: 0;
-    transform: translateY(22px) scale(0.93);
-  }
-  60% {
-    opacity: 0.95;
-    transform: translateY(-2px) scale(1.01);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-/* Soundwave Waveform Animation for Voice-to-Text */
-@keyframes soundWave {
+@keyframes soundWaveScale {
   0%, 100% {
-    height: 6px;
+    transform: scaleY(0.32);
   }
   50% {
-    height: 22px;
+    transform: scaleY(1);
   }
 }
 
-.wave-bar-1 {
-  animation: soundWave 0.8s ease-in-out infinite;
+.wave-bar {
+  height: 18px;
+  transform-origin: center;
+  will-change: transform;
 }
-.wave-bar-2 {
-  animation: soundWave 0.8s ease-in-out infinite 0.2s;
-}
-.wave-bar-3 {
-  animation: soundWave 0.8s ease-in-out infinite 0.4s;
-}
-.wave-bar-4 {
-  animation: soundWave 0.8s ease-in-out infinite 0.15s;
-}
-.wave-bar-5 {
-  animation: soundWave 0.8s ease-in-out infinite 0.35s;
-}
-
-/* Pop-open Tab Transition Animation */
-.tab-transition-wrapper {
-  animation: tabPopOpen 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
-}
-
-@keyframes tabPopOpen {
-  0% {
-    opacity: 0;
-    transform: scale(0.95) translateY(20px);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1) translateY(0);
-  }
-}
-
-/* Pop-open & Pop-out Composer Animations */
-.composer-pop-open {
-  animation: composerPopOpen 0.38s cubic-bezier(0.34, 1.45, 0.64, 1) forwards;
-}
-
-.composer-pop-out {
-  animation: composerPopOut 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-@keyframes composerPopOpen {
-  0% {
-    transform: scale(0.98) translateY(10px);
-    box-shadow: 0 10px 25px rgba(100, 116, 139, 0.1);
-  }
-  100% {
-    transform: scale(1.015) translateY(-3px);
-    box-shadow: 
-      0 32px 75px -12px rgba(15, 23, 42, 0.16),
-      0 12px 30px -4px rgba(100, 116, 139, 0.1),
-      inset 0 2px 2px 0 #FFFFFF;
-  }
-}
-
-@keyframes composerPopOut {
-  0% {
-    transform: scale(1.015) translateY(-3px);
-  }
-  100% {
-    transform: scale(1) translateY(0);
-  }
-}
-
-/* Ambient Floating Glass Glow */
-@keyframes ambientGlowPulse {
-  0%, 100% {
-    transform: translate(0px, 0px) scale(1);
-    opacity: 0.45;
-  }
-  50% {
-    transform: translate(30px, -20px) scale(1.15);
-    opacity: 0.65;
-  }
-}
+.wave-bar-1 { animation: soundWaveScale 0.85s ease-in-out infinite; }
+.wave-bar-2 { animation: soundWaveScale 0.85s ease-in-out infinite 0.18s; }
+.wave-bar-3 { animation: soundWaveScale 0.85s ease-in-out infinite 0.36s; }
+.wave-bar-4 { animation: soundWaveScale 0.85s ease-in-out infinite 0.12s; }
+.wave-bar-5 { animation: soundWaveScale 0.85s ease-in-out infinite 0.28s; }
 
 .ambient-orb {
-  animation: ambientGlowPulse 10s ease-in-out infinite;
+  opacity: 0.72;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -256,5 +472,6 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
